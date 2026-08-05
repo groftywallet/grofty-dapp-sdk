@@ -1,5 +1,5 @@
 /**
- * @grofty/dapp-sdk — connect a dApp to Grofty Wallet over CIP-0103.
+ * @groftylabs/dapp-sdk — connect a dApp to Grofty Wallet over CIP-0103.
  *
  * Zero runtime dependencies. Safe to import during SSR: nothing touches `window` at module scope.
  */

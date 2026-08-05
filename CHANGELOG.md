@@ -27,5 +27,5 @@ Initial release. Verified against Grofty Wallet 2.0.2.
 - `GroftyRpcError` carrying stable numeric codes, with `isUserRejection` and `isUnauthorized`
   helpers, and `toGroftyRpcError` for normalizing anything a provider throws.
 - Announce-based discovery helpers: `collectAnnouncedWallets`, `waitForGroftyProvider`.
-- React bindings at `@grofty/dapp-sdk/react`: `GroftyProvider`, `useGrofty`, `useGroftyAccount`,
+- React bindings at `@groftylabs/dapp-sdk/react`: `GroftyProvider`, `useGrofty`, `useGroftyAccount`,
   `useGroftyEvent`, `useConnect`, `useDisconnect`, `useSignMessage`, `useSubmitTransaction`.

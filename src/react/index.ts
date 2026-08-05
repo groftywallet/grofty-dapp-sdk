@@ -1,7 +1,7 @@
 /**
- * React bindings for @grofty/dapp-sdk.
+ * React bindings for @groftylabs/dapp-sdk.
  *
- * Imported as `@grofty/dapp-sdk/react`. React is an optional peer dependency — the core entry
+ * Imported as `@groftylabs/dapp-sdk/react`. React is an optional peer dependency — the core entry
  * point does not touch it, so a non-React dApp never pulls this in.
  */
 

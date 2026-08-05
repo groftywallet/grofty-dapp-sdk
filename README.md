@@ -1,4 +1,4 @@
-# @grofty/dapp-sdk
+# @groftylabs/dapp-sdk
 
 Connect a dApp to [Grofty Wallet](https://grofty.cc) over **CIP-0103**, the Canton dApp standard.
 
@@ -15,13 +15,13 @@ Grofty directly, with types.
 ## Install
 
 ```bash
-npm install @grofty/dapp-sdk
+npm install @groftylabs/dapp-sdk
 ```
 
 ## Quick start
 
 ```ts
-import { createGroftyClient, isUserRejection } from '@grofty/dapp-sdk';
+import { createGroftyClient, isUserRejection } from '@groftylabs/dapp-sdk';
 
 const grofty = await createGroftyClient();
 if (!grofty) {
@@ -45,7 +45,7 @@ try {
 ## React
 
 ```tsx
-import { GroftyProvider, useGroftyAccount, useConnect } from '@grofty/dapp-sdk/react';
+import { GroftyProvider, useGroftyAccount, useConnect } from '@groftylabs/dapp-sdk/react';
 
 function App() {
   return (
@@ -135,7 +135,7 @@ Every rejection is a `GroftyRpcError` with a numeric `code`.
 | `-32603` | internal error, including an approval that timed out |
 
 ```ts
-import { isUserRejection, isUnauthorized, UNAUTHORIZED } from '@grofty/dapp-sdk';
+import { isUserRejection, isUnauthorized, UNAUTHORIZED } from '@groftylabs/dapp-sdk';
 ```
 
 Note that a timed-out approval is `-32603`, not `4001`. The wallet distinguishes "the user declined"
