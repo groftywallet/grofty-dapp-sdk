@@ -11,7 +11,7 @@ against is stated under each entry.
 
 ## [0.1.0] — unreleased
 
-Initial release. Verified against Grofty Wallet 2.0.3.
+Initial release. Verified against Grofty Wallet 2.0.2.
 
 ### Added
 

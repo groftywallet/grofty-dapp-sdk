@@ -173,9 +173,9 @@ React bindings do this for you in `useGroftyAccount`.
 
 ## Compatibility
 
-Requires Grofty Wallet **2.0.3 or newer**, the first build whose dApp bridge ships as a classic
-content script and reaches web pages at all. Against older builds `createGroftyClient()` resolves to
-null because nothing is injected.
+Requires Grofty Wallet **2.0.2 or newer**, the first build whose dApp bridge reaches web pages at
+all — earlier releases shipped the content script as an ES module, which the browser refuses to run,
+so nothing was ever injected. Against those, `createGroftyClient()` resolves to null.
 
 ## Security
 
