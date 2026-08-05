@@ -1,0 +1,8 @@
+# `files` in package.json is the allowlist; this is a belt-and-braces guard for
+# anything that would otherwise slip in from the repo root.
+src
+test
+tsconfig.json
+tsup.config.ts
+vitest.config.ts
+.github
