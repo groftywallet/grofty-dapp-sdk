@@ -11,6 +11,7 @@ import type {
   GroftyEventMap,
   GroftyEventName,
   LedgerApiParams,
+  PrepareExecuteAndWaitResult,
   PrepareExecuteParams,
   StatusEvent,
   TxChangedEvent,
@@ -144,11 +145,23 @@ export class GroftyClient {
   }
 
   /**
+   * CIP-0103 `prepareExecuteAndWait`: prepare and submit, resolving with the executed event.
+   *
+   * Same flow as {@link prepareExecute}, but the `updateId` comes back on the call itself, so
+   * there is no correlation race — prefer this over {@link submitAndWait}.
+   */
+  prepareExecuteAndWait(params: PrepareExecuteParams): Promise<PrepareExecuteAndWaitResult> {
+    return this.request<PrepareExecuteAndWaitResult>('prepareExecuteAndWait', params);
+  }
+
+  /**
    * `prepareExecute`, but resolves with the terminal `txChanged` event so you get the `updateId`.
    *
    * Correlates by watching for the `pending` event this call triggers and then following that
    * `commandId`. Two transactions submitted concurrently from the same page can therefore be
-   * mixed up; submit them sequentially if you need the receipts to be reliable.
+   * mixed up; submit them sequentially if you need the receipts to be reliable. Prefer
+   * {@link prepareExecuteAndWait}, which the wallet resolves directly — this remains for wallets
+   * that predate it, and because it also reports `failed` rather than throwing.
    */
   async submitAndWait(params: PrepareExecuteParams): Promise<TxChangedEvent> {
     let commandId: string | null = null;
@@ -185,12 +198,39 @@ export class GroftyClient {
    * {@link LedgerApiParams} are served, and a real Ledger API path returns code -32601.
    */
   ledgerApi<T = unknown>(params: LedgerApiParams): Promise<T> {
-    return this.request<T>('ledgerApi', { requestMethod: params.requestMethod ?? 'GET', resource: params.resource });
+    return this.request<T>('ledgerApi', {
+      requestMethod: params.requestMethod ?? (params.body ? 'POST' : 'GET'),
+      resource: params.resource,
+      ...(params.body ? { body: params.body } : {}),
+    });
   }
 
   /** Token balances of the active wallet. */
   getBalance<T = unknown>(): Promise<T> {
     return this.ledgerApi<T>({ resource: 'balance' });
+  }
+
+  /**
+   * Read back a transaction you submitted, with `createdEventBlob` on each created contract — the
+   * payload a counterparty's participant needs to accept them as `disclosedContracts`.
+   */
+  getUpdateById<T = unknown>(updateId: string, includeCreatedEventBlob = true): Promise<T> {
+    return this.ledgerApi<T>({
+      requestMethod: 'POST',
+      resource: '/v2/updates/update-by-id',
+      body: { updateId, includeCreatedEventBlob },
+    });
+  }
+
+  /** Active contracts of the connected party, optionally narrowed to specific templates. */
+  getActiveContracts<T = unknown>(
+    options: { templateIds?: string[]; activeAtOffset?: number; includeCreatedEventBlob?: boolean } = {},
+  ): Promise<T> {
+    return this.ledgerApi<T>({
+      requestMethod: 'POST',
+      resource: '/v2/state/active-contracts',
+      body: { ...options },
+    });
   }
 
   // ── Events ──────────────────────────────────────────────────────────────────
