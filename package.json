@@ -1,6 +1,6 @@
 {
   "name": "@groftylabs/dapp-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Connect a dApp to the Grofty Wallet browser extension over CIP-0103, the Canton dApp standard.",
   "license": "Apache-2.0",
   "author": "Grofty",

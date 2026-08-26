@@ -9,6 +9,13 @@ against is stated under each entry.
 
 ## [Unreleased]
 
+## [0.2.0] — unreleased
+
+Requires Grofty Wallet **2.0.4**. Every addition below depends on wallet behaviour 2.0.3 and
+earlier do not have: against those, `prepareExecuteAndWait()` resolves `undefined` and the
+Ledger API paths return `-32601`. Do not publish this ahead of the wallet reaching the Chrome
+Web Store.
+
 ### Added
 
 - `prepareExecuteAndWait()`, which resolves with `{ tx }` — CIP-0103's executed event — so the
@@ -34,7 +41,7 @@ against is stated under each entry.
 - `actAs` remains unsupported and `readAs` may only name the connected wallet's own party. Grofty
   submits as a single party; other parties are refused rather than silently dropped.
 
-## [0.1.0] — unreleased
+## [0.1.0] — 2026-08-08
 
 Initial release. Verified against Grofty Wallet 2.0.2.
 

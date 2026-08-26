@@ -209,9 +209,15 @@ React bindings do this for you in `useGroftyAccount`.
 
 ## Compatibility
 
-Requires Grofty Wallet **2.0.2 or newer**, the first build whose dApp bridge reaches web pages at
-all — earlier releases shipped the content script as an ES module, which the browser refuses to run,
-so nothing was ever injected. Against those, `createGroftyClient()` resolves to null.
+Requires Grofty Wallet **2.0.4 or newer**. That build is the first to resolve
+`prepareExecuteAndWait()` with `{ tx }`, to carry the full CIP-0103 prepare envelope, and to serve
+the Ledger API read paths. Against 2.0.2 and 2.0.3 the SDK still loads, but those three return
+`undefined`, drop the extra envelope fields, and answer `-32601` respectively — failures that look
+like your code rather than the wallet's.
+
+Below 2.0.2 nothing works at all: the dApp bridge never reached web pages, because the content
+script shipped as an ES module the browser refuses to run. Against those, `createGroftyClient()`
+resolves to null.
 
 ## Security
 
