@@ -101,21 +101,79 @@ export interface SimpleTransferParams {
 /** Generic shape: arbitrary single-party Daml commands. */
 export interface GenericCommandsParams {
   commands: unknown[];
+  /**
+   * CIP-0103 `disclosedContracts`. Required whenever a command touches a contract the wallet's
+   * participant node does not host — registry context such as Amulet rules or factories, or a
+   * counterparty's contract in a cross-participant settlement. Without it the ledger cannot
+   * prepare the transaction.
+   *
+   * Grofty forwards these verbatim. Send all four fields: CIP-0103 only requires
+   * `createdEventBlob`, but the Canton Ledger API also requires `contractId` and `synchronizerId`.
+   */
+  disclosedContracts?: DisclosedContract[];
+
+  /** Your own submission id. The `txChanged` events echo it, and the ledger deduplicates on it. */
+  commandId?: string;
+
+  /**
+   * Additional read parties. Grofty submits as a single party, so this may only name the connected
+   * wallet's own party — anything else is refused rather than silently dropped.
+   */
+  readAs?: string[];
+
+  /** Synchronizer to submit through. Defaults to one the participant is connected to. */
+  synchronizerId?: string;
+
+  /** Preferred package ids when resolving package names. */
+  packageIdSelectionPreference?: string[];
+}
+
+/** A contract disclosed to the wallet's participant so it can prepare against it. */
+export interface DisclosedContract {
+  templateId?: string;
+  contractId?: string;
+  createdEventBlob: string;
+  synchronizerId?: string;
 }
 
 export type PrepareExecuteParams = SimpleTransferParams | GenericCommandsParams;
+
+/**
+ * Result of {@link GroftyClient.prepareExecuteAndWait} — CIP-0103's executed `txChanged` event,
+ * wrapped in `tx`.
+ */
+export interface PrepareExecuteAndWaitResult {
+  tx: TxExecutedEvent;
+}
 
 /**
  * Grofty's `ledgerApi` is NOT the CIP-0103 Ledger API proxy. It is a deliberately narrow, read-only
  * whitelist — the wallet does not forward arbitrary paths to a participant node. Passing a real
  * Ledger API path such as `/v2/state/active-contracts` returns METHOD_NOT_FOUND.
  */
-export type LedgerApiResource = 'wallets' | 'balance';
+export type LedgerApiShorthand = 'wallets' | 'balance';
+
+/**
+ * Real Ledger API paths Grofty serves. Every one is read-only and scoped server-side to the
+ * connected wallet's party, so they answer about your own contracts and nothing else.
+ */
+export type LedgerApiPath =
+  | '/v2/state/ledger-end'
+  | '/v2/state/active-contracts'
+  | '/v2/updates/update-by-id'
+  | '/v2/events/events-by-contract-id';
+
+export type LedgerApiResource = LedgerApiShorthand | LedgerApiPath;
 
 export interface LedgerApiParams {
-  /** Only GET is accepted. */
-  requestMethod?: 'GET' | 'get';
+  requestMethod?: 'GET' | 'get' | 'POST' | 'post';
   resource: LedgerApiResource;
+  /**
+   * Arguments for the path resources: `updateId`, `contractId`, `templateIds`, `activeAtOffset`,
+   * and `includeCreatedEventBlob` (defaults to true). Party filters are ignored — the wallet
+   * decides whose data is read.
+   */
+  body?: Record<string, unknown>;
 }
 
 /** Events Grofty pushes to a connected origin. */

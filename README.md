@@ -104,9 +104,12 @@ client.listAccounts()                  // → CantonAccount[]
 client.getPrimaryAccount()             // → the account that will sign
 client.signMessage(message)            // → signature string
 client.prepareExecute(params)          // submit; resolves with undefined
-client.submitAndWait(params)           // submit and resolve with the terminal txChanged event
-client.ledgerApi({ resource })         // narrow read surface, see Quirks
+client.prepareExecuteAndWait(params)   // submit and resolve with { tx: TxExecutedEvent }
+client.submitAndWait(params)           // same receipt, correlated via events; see Quirks
+client.ledgerApi({ resource, body? })  // narrow read surface, see Quirks
 client.getBalance()                    // ledgerApi({ resource: 'balance' })
+client.getUpdateById(updateId)         // a submitted tx, with createdEventBlobs
+client.getActiveContracts({ … })       // your party's contracts, optionally by template
 client.request(method, params?)        // escape hatch, still normalizes errors
 client.on(event, handler)              // → unsubscribe function
 client.once(event, handler)
@@ -143,21 +146,54 @@ from "the user never answered", and so should you.
 
 ## Quirks
 
-Grofty's surface differs from the plain reading of CIP-0103 in four places. Each one is encoded in
-the types, but they are worth knowing.
+Grofty's surface differs from the plain reading of CIP-0103 in the places below. Each one is encoded
+in the types, but they are worth knowing.
 
-**`ledgerApi` is not a Ledger API proxy.** It serves exactly two resources, `wallets` and `balance`,
-read-only. Passing a real path such as `/v2/state/active-contracts` returns `-32601`. This is
-deliberate: the wallet does not forward arbitrary requests to a participant node on a web page's
-behalf. Grofty therefore does not claim the `ledgerApi` capability in the PartyLayer registry.
+**`ledgerApi` is a narrow reader, not a Ledger API proxy.** It is read-only and serves four real
+Ledger API paths — `/v2/state/ledger-end`, `/v2/state/active-contracts`, `/v2/updates/update-by-id`,
+`/v2/events/events-by-contract-id` — plus the older `wallets` and `balance` shorthands. Any other
+path returns `-32601`.
 
-**`prepareExecute` resolves with `undefined`.** It waits for execution to finish, but the ledger's
-`updateId` arrives on the `txChanged` event rather than as a return value. Use `submitAndWait()` to
-get the receipt directly — with the caveat that it correlates by watching the `pending` event it
-triggered, so concurrent submissions from one page can be mixed up.
+Every path read is **scoped to the connected wallet's own party, server-side**. Party filters in
+your `body` are ignored, not honoured: the wallet rebuilds each request around your party, so these
+answer about your contracts and nobody else's. `body` carries only the non-authority arguments —
+`updateId`, `contractId`, `templateIds`, `activeAtOffset`, and `includeCreatedEventBlob` (default
+`true`).
+
+Because it is a subset rather than the whole surface, Grofty still does not claim the `ledgerApi`
+capability in the PartyLayer registry — a dApp feature-detecting it would expect more than this.
+
+**`prepareExecute` resolves with `undefined`**, per the spec — it waits for execution to finish, but
+the ledger's `updateId` arrives on the `txChanged` event rather than as a return value. Use
+`prepareExecuteAndWait()` to get `{ tx }` back from the call itself. `submitAndWait()` returns the
+same receipt but correlates by watching the `pending` event it triggered, so concurrent submissions
+from one page can be mixed up; it remains for wallets that predate `prepareExecuteAndWait`, and
+because it reports a `failed` transaction as a terminal event instead of throwing.
 
 **`prepareExecute` accepts two shapes.** Either a plain transfer, `{ receiver, amount, tokenSymbol?,
-memo? }`, or generic Daml commands, `{ commands }`.
+memo? }`, or generic Daml commands with the CIP-0103 envelope: `commands`, `disclosedContracts`,
+`commandId`, `readAs`, `synchronizerId`, `packageIdSelectionPreference`.
+
+**`actAs` is refused, and `readAs` may only name your own party.** Grofty submits as a single party,
+always the connected wallet's own. Supplying another party is rejected outright rather than
+silently dropped, so a dApp relying on multi-party submission finds out on the first call.
+
+**Cross-participant settlement, end to end.** Submit, read back what you created, then hand those
+contracts to the counterparty as `disclosedContracts`:
+
+```ts
+const { tx } = await client.prepareExecuteAndWait({
+  commands,
+  disclosedContracts: registryContext,   // Amulet rules, factories, …
+});
+
+const update = await client.getUpdateById(tx.payload.updateId);
+// each created event carries createdEventBlob, ready to pass on
+```
+
+**Pass all four fields of a disclosed contract.** CIP-0103 marks only `createdEventBlob` as required,
+but the Canton Ledger API also needs `contractId` and `synchronizerId`, so send `templateId`,
+`contractId`, `createdEventBlob`, and `synchronizerId` together.
 
 **`signMessage` versus `wallet_signMessage`.** The spec method resolves to `{ signature }`; the
 legacy method returns a bare string. `client.signMessage()` accepts either and always hands you the

@@ -102,6 +102,88 @@ describe('GroftyClient', () => {
     });
   });
 
+  it('forwards the rest of the CIP-0103 envelope', async () => {
+    const provider = new FakeProvider({ handlers: { prepareExecute: () => undefined } });
+
+    await new GroftyClient(provider).prepareExecute({
+      commands: [{ exercise: 'DoThing' }],
+      commandId: 'order-42',
+      readAs: ['alice::1220abc'],
+      synchronizerId: 'sync::1220abc',
+      packageIdSelectionPreference: ['pkg-1'],
+    });
+
+    expect(provider.calls[0]).toEqual({
+      method: 'prepareExecute',
+      params: {
+        commands: [{ exercise: 'DoThing' }],
+        commandId: 'order-42',
+        readAs: ['alice::1220abc'],
+        synchronizerId: 'sync::1220abc',
+        packageIdSelectionPreference: ['pkg-1'],
+      },
+    });
+  });
+
+  it('getUpdateById reads the ledger path with blobs requested', async () => {
+    const provider = new FakeProvider({ handlers: { ledgerApi: () => ({ update: {} }) } });
+
+    await new GroftyClient(provider).getUpdateById('update-9');
+
+    expect(provider.calls[0]).toEqual({
+      method: 'ledgerApi',
+      params: {
+        requestMethod: 'POST',
+        resource: '/v2/updates/update-by-id',
+        body: { updateId: 'update-9', includeCreatedEventBlob: true },
+      },
+    });
+  });
+
+  it('getActiveContracts narrows by template', async () => {
+    const provider = new FakeProvider({ handlers: { ledgerApi: () => [] } });
+
+    await new GroftyClient(provider).getActiveContracts({ templateIds: ['Pkg:Mod:Tmpl'] });
+
+    expect(provider.calls[0]).toEqual({
+      method: 'ledgerApi',
+      params: {
+        requestMethod: 'POST',
+        resource: '/v2/state/active-contracts',
+        body: { templateIds: ['Pkg:Mod:Tmpl'] },
+      },
+    });
+  });
+
+  it('prepareExecuteAndWait forwards disclosedContracts and resolves with the executed event', async () => {
+    const tx = {
+      status: 'executed',
+      commandId: 'cmd-7',
+      payload: { updateId: 'update-7', completionOffset: 42 },
+    };
+    const provider = new FakeProvider({ handlers: { prepareExecuteAndWait: () => ({ tx }) } });
+    const disclosedContracts = [
+      {
+        templateId: 'Splice.AmuletRules:AmuletRules',
+        contractId: 'cid-1',
+        createdEventBlob: 'blob-1',
+        synchronizerId: 'sync::1220abc',
+      },
+    ];
+
+    const result = await new GroftyClient(provider).prepareExecuteAndWait({
+      commands: [{ exercise: 'DoThing' }],
+      disclosedContracts,
+    });
+
+    expect(provider.calls[0]).toEqual({
+      method: 'prepareExecuteAndWait',
+      params: { commands: [{ exercise: 'DoThing' }], disclosedContracts },
+    });
+    expect(result.tx.payload.updateId).toBe('update-7');
+    expect(result.tx.payload.completionOffset).toBe(42);
+  });
+
   describe('submitAndWait', () => {
     it('resolves with the terminal event for the command it started', async () => {
       const provider = new FakeProvider({

@@ -9,6 +9,31 @@ against is stated under each entry.
 
 ## [Unreleased]
 
+### Added
+
+- `prepareExecuteAndWait()`, which resolves with `{ tx }` — CIP-0103's executed event — so the
+  ledger `updateId` comes back from the call rather than having to be correlated from events.
+- The rest of the CIP-0103 prepare envelope on generic commands: `disclosedContracts`, `commandId`,
+  `readAs`, `synchronizerId`, `packageIdSelectionPreference`, with a `DisclosedContract` type.
+  Without `disclosedContracts` a command touching contracts the participant does not host could not
+  be prepared at all, which ruled out cross-participant settlement.
+- Ledger reads through `ledgerApi`: `/v2/state/ledger-end`, `/v2/state/active-contracts`,
+  `/v2/updates/update-by-id` and `/v2/events/events-by-contract-id`, plus `getUpdateById()` and
+  `getActiveContracts()` helpers. These are how a dApp collects `createdEventBlob`s after
+  submitting. Every read is scoped server-side to the connected wallet's party.
+
+### Changed
+
+- `ledgerApi` accepts `POST` and a `body` for the path resources. The `wallets` and `balance`
+  shorthands are unchanged.
+- `submitAndWait()` is no longer the only way to get a receipt; prefer `prepareExecuteAndWait()`,
+  which has no correlation race.
+
+### Notes
+
+- `actAs` remains unsupported and `readAs` may only name the connected wallet's own party. Grofty
+  submits as a single party; other parties are refused rather than silently dropped.
+
 ## [0.1.0] — unreleased
 
 Initial release. Verified against Grofty Wallet 2.0.2.
@@ -19,7 +44,8 @@ Initial release. Verified against Grofty Wallet 2.0.2.
   during SSR.
 - `GroftyClient` covering the CIP-0103 surface: `connect`, `disconnect`, `isConnected`, `status`,
   `getActiveNetwork`, `listAccounts`, `getPrimaryAccount`, `signMessage`, `prepareExecute` and
-  `ledgerApi`, plus a `request()` escape hatch.
+  `ledgerApi`, plus a `request()` escape hatch. (`ledgerApi` is a narrow reader, not a full Ledger
+  API proxy — see the README's Quirks.)
 - `submitAndWait()`, which resolves with the terminal `txChanged` event so the ledger `updateId` is
   available without wiring an event listener.
 - Typed events — `statusChanged`, `accountsChanged`, `txChanged`, `connected` — with `on()`
