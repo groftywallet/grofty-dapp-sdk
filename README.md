@@ -12,6 +12,20 @@ You do **not** need this package to support Grofty. Grofty announces itself over
 one — already reaches it with no wallet-specific code. Reach for this SDK when you want to talk to
 Grofty directly, with types.
 
+## Before you start
+
+- **Get a wallet to test with.** Grofty is invitation-only. Install it from the
+  [Chrome Web Store](https://chromewebstore.google.com/detail/ojlgdkgfbpkjceancgnniegbgadgmhig) and
+  follow the [Getting Started guide](https://github.com/groftywallet/grofty-dapp-sdk/blob/main/docs/getting-started.md) to register, create a wallet and
+  enable preapprovals. Already have an invitation code? Tick **I have an invitation code** on the
+  first screen.
+- **Mainnet only, real funds.** There is no testnet or devnet. Prototype your Daml against a local
+  Canton environment, then test end to end with small amounts.
+- **Keep some CC.** Canton transfer fees are paid in CC, including for USDCx transfers.
+- **Your users need receive preapproval.** Without it, your app's transfers land as offers the user
+  must accept by hand. Grofty creates CC and USDCx preapprovals when a wallet is created or
+  imported; if one is missing, the user runs **Enable Required Setup** under Wallet Readiness.
+
 ## Install
 
 ```bash
@@ -41,6 +55,44 @@ try {
   }
 }
 ```
+
+### Send a payment
+
+For a plain CC or USDCx payment, pass the simple transfer shape. Grofty runs it through the same
+path as the wallet's own Send button: the fee is shown and charged, and the transfer settles through
+the receiver's preapproval.
+
+```ts
+const { tx } = await grofty.prepareExecuteAndWait({
+  receiver: 'shop::1220…',   // full Party ID
+  amount: '1.5',             // decimal string, not a number
+  tokenSymbol: 'CC',         // or 'USDCx'
+  memo: 'order:1234',        // optional; exchanges and merchants match deposits on it
+});
+console.log('updateId:', tx.payload.updateId);
+```
+
+Don't build a raw `TransferOffer` command for this. Approving one only creates an offer; no CC moves
+until the receiver accepts it, and it never uses their preapproval.
+
+### Sign in with Grofty
+
+`signMessage(message)` returns a base64 Ed25519 signature over the raw UTF-8 bytes of the message,
+with no prefix added. Put your domain, a nonce and an expiry in the challenge text.
+
+```ts
+const account = await grofty.getPrimaryAccount();
+const signature = await grofty.signMessage(
+  `example.com wants you to sign in\nNonce: ${nonce}\nExpires: ${expiresAt}`,
+);
+// send { partyId: account.partyId, publicKey: account.publicKey, signature } to your server
+```
+
+On the server, check both that the signature is valid and that the key belongs to the party:
+
+1. Verify `signature` against `publicKey` over the exact message bytes.
+2. The part of the Party ID after `::` must equal `"1220"` + SHA-256(uint32be(12) ‖ publicKeyBytes),
+   in hex.
 
 ## React
 
@@ -129,13 +181,13 @@ const off = client.on('txChanged', (event) => {
 
 Every rejection is a `GroftyRpcError` with a numeric `code`.
 
-| Code | Meaning |
-|---|---|
-| `4001` | user rejected the request |
-| `4100` | unauthorized — origin not connected, **or** the user is signed out of the wallet |
-| `-32601` | method (or `ledgerApi` resource) not found |
-| `-32602` | invalid params |
-| `-32603` | internal error, including an approval that timed out |
+| Code | Meaning | What to do |
+|---|---|---|
+| `4001` | user rejected the request | Treat it as a normal cancel |
+| `4100` | unauthorized — origin not connected, **or** the user is signed out of the wallet | Call `connect()` again; ask the user to sign in |
+| `-32601` | method (or `ledgerApi` resource) not found | Check the method name and [Quirks](#quirks) |
+| `-32602` | invalid params | Validate the request shape |
+| `-32603` | internal error, including an approval that timed out | Let the user retry — this is not a rejection |
 
 ```ts
 import { isUserRejection, isUnauthorized, UNAUTHORIZED } from '@groftylabs/dapp-sdk';
@@ -200,6 +252,25 @@ legacy method returns a bare string. `client.signMessage()` accepts either and a
 string.
 
 **Mainnet only.** Grofty reports `canton:da-mainnet` and does not implement network switching.
+
+**Approvals expire after 3 minutes.** Every `prepareExecute` and `signMessage` opens an approval
+popup, and an unanswered one fails with `-32603`. The SDK's default `timeoutMs` (240 000) already
+covers this; if you set your own, keep it above three minutes.
+
+**Up to 10 commands per submission.**
+
+**Rate limits are per end-user IP** and generous for normal use, a few hundred requests a minute.
+There is no per-dApp quota.
+
+**Using PartyLayer?** Call `prepareExecute` rather than PartyLayer's `useSubmitTransaction`, which
+sends a pre-signed transaction that Grofty rejects (`4200`). Also raise PartyLayer's 30-second
+request timeout, since users get up to three minutes to approve.
+
+**Custom Daml packages must be vetted.** Grofty users' parties are hosted on Grofty's participants,
+so a choice on your own templates only works once your package is vetted there. Send the DAR and its
+source to the Grofty team ([Telegram](https://t.me/Grofty_Community) or
+[wallet@grofty.cc](mailto:wallet@grofty.cc)); it is reviewed before upload, and each new version is
+reviewed again. Choices on Splice and token-standard packages need no review.
 
 ## Session restore
 
